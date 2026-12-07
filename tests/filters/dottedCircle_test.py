@@ -1,5 +1,6 @@
 import pytest
 
+from ufo2ft import compileTTF
 from ufo2ft.filters import loadFilters
 from ufo2ft.filters.dottedCircle import DottedCircleFilter
 from ufo2ft.util import _GlyphSet
@@ -36,6 +37,21 @@ def test_dotted_circle_filter(FontClass, datadir):
     assert len(dotted_circle) == 12
     assert int(dotted_circle.width) == 688
     assert dotted_circle.unicodes == [0x25CC]
+
+
+def test_feature_include_directory(FontClass, datadir, tmp_path):
+    font = FontClass(datadir.join("DottedCircleTest.ufo"))
+    font.features.text = "include(classes.fea);"
+    (tmp_path / "classes.fea").write_text(
+        "table GDEF { GlyphClassDef [a], , , ; } GDEF;", encoding="utf-8"
+    )
+    font.lib["com.github.googlei18n.ufo2ft.filters"] = [
+        {"name": "dottedCircle", "pre": True, "kwargs": {"includeDir": str(tmp_path)}}
+    ]
+
+    ttf = compileTTF(font, feaIncludeDir=str(tmp_path))
+    classes = ttf["GDEF"].table.GlyphClassDef.classDefs
+    assert classes["a"] == classes[ttf.getBestCmap()[0x25CC]] == 1
 
 
 def test_empty_font(FontClass):
