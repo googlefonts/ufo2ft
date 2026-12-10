@@ -41,6 +41,9 @@ sidebearings
     the dotted circle.
 dots
     Number of dots in the circle.
+includeDir
+    Directory to search for included feature files when updating GDEF. If the
+    compiler uses a custom ``feaIncludeDir``, pass the same directory here.
 
 """
 
@@ -97,7 +100,7 @@ def circle(pen, origin, radius):
 
 
 class DottedCircleFilter(BaseFilter):
-    _kwargs = {"margin": 80, "sidebearing": 160, "dots": 12}
+    _kwargs = {"margin": 80, "sidebearing": 160, "dots": 12, "includeDir": None}
 
     def __call__(self, font, glyphSet=None):
         fontName = _LazyFontName(font)
@@ -240,7 +243,9 @@ class DottedCircleFilter(BaseFilter):
     def ensure_base(self, dotted_circle_glyph):
         dotted_circle = dotted_circle_glyph.name
         font = self.context.font
-        feaFile = parseLayoutFeatures(font)
+        feaFile = parseLayoutFeatures(
+            font, self.options.includeDir, extraGlyphNames=self.context.glyphSet
+        )
         if ast.findTable(feaFile, "GDEF") is None:
             # We have no GDEF table. GDEFFeatureWriter will create one
             # using the font's lib.

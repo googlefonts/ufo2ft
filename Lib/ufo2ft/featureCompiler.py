@@ -32,13 +32,14 @@ logger = logging.getLogger(__name__)
 timer = Timer(logging.getLogger("ufo2ft.timer"), level=logging.DEBUG)
 
 
-def parseLayoutFeatures(font, includeDir=None):
+def parseLayoutFeatures(font, includeDir=None, *, extraGlyphNames=()):
     """Parse OpenType layout features in the UFO and return a
     feaLib.ast.FeatureFile instance.
 
     includeDir is an optional directory path to search for included
     feature files, if omitted the font.path is used. If the latter
     is also not set, the feaLib Lexer uses the current working directory.
+    extraGlyphNames may include glyphs generated during preprocessing.
     """
     featxt = font.features.text or ""
     if not featxt:
@@ -54,7 +55,7 @@ def parseLayoutFeatures(font, includeDir=None):
         ufoPath = os.path.normpath(ufoPath)
         buf.name = os.path.join(ufoPath, "features.fea")
         includeDir = os.path.dirname(ufoPath) or "."
-    glyphNames = set(font.keys())
+    glyphNames = set(font.keys()).union(extraGlyphNames)
     includeDir = os.path.normpath(includeDir) if includeDir else None
     try:
         parser = Parser(buf, glyphNames, includeDir=includeDir)
@@ -331,7 +332,9 @@ class FeatureCompiler(BaseFeatureCompiler):
         """
         with timer("run feature writers"):
             if self.featureWriters:
-                featureFile = parseLayoutFeatures(self.ufo, self.feaIncludeDir)
+                featureFile = parseLayoutFeatures(
+                    self.ufo, self.feaIncludeDir, extraGlyphNames=self.glyphSet
+                )
 
                 # Insertion markers are only considered in "skip" mode.
                 if any(writer.mode == "skip" for writer in self.featureWriters):
@@ -468,7 +471,9 @@ class VariableFeatureCompiler(FeatureCompiler):
 
     def setupFeatures(self):
         if self.featureWriters:
-            featureFile = parseLayoutFeatures(self.ufo, self.feaIncludeDir)
+            featureFile = parseLayoutFeatures(
+                self.ufo, self.feaIncludeDir, extraGlyphNames=self.glyphSet
+            )
 
             for writer in self.featureWriters:
                 writer.write(self.designspace, featureFile, compiler=self)
