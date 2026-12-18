@@ -48,6 +48,13 @@ def testufo(FontClass):
     return FontClass(getpath("TestFont.ufo"))
 
 
+# A comment after an element on the same line is a human-readable annotation
+# (character names, axis names) whose presence and wording depend on the
+# fontTools and unicodedata versions, e.g. fontTools 4.69 started annotating
+# STAT AxisIndex with the axis name. Comments on their own line are kept.
+TRAILING_COMMENT_RE = re.compile(r"(?<=\S)\s*<!--.*?-->\s*$")
+
+
 def readLines(f):
     f.seek(0)
     lines = []
@@ -57,7 +64,8 @@ def readLines(f):
         if line.startswith("<ttFont "):
             lines.append("<ttFont>" + os.linesep)
         else:
-            lines.append(line.rstrip() + os.linesep)
+            line = TRAILING_COMMENT_RE.sub("", line.rstrip())
+            lines.append(line + os.linesep)
     return lines
 
 
