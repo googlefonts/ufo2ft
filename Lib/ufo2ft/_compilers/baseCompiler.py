@@ -7,6 +7,7 @@ from fontTools import varLib
 from fontTools.designspaceLib.split import splitInterpolable, splitVariableFonts
 from fontTools.misc.loggingTools import Timer
 from fontTools.otlLib.optimize.gpos import COMPRESSION_LEVEL as GPOS_COMPRESSION_LEVEL
+from fontTools.ttLib.beyond64k import upper_tables
 
 from ufo2ft.constants import MTI_FEATURES_PREFIX, OPENTYPE_CATEGORIES_KEY
 from ufo2ft.errors import InvalidDesignSpaceData
@@ -108,6 +109,10 @@ class BaseCompiler:
 
     def postprocess(self, ttf, ufo, glyphSet, info=None):
         if self.postProcessorClass is not None:
+            if not getattr(self, "allQuadratic", True):
+                # cubic curves are only valid in GLYF, and the postprocessor may
+                # need to save and reload the font
+                upper_tables(ttf)
             postProcessor = self.postProcessorClass(
                 ttf, ufo, glyphSet=glyphSet, info=info
             )

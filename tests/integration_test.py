@@ -481,9 +481,9 @@ class IntegrationTest:
 
     def test_compileTTF_glyf1_not_allQuadratic(self, testufo):
         ttf = compileTTF(testufo, allQuadratic=False)
-        expectTTX(ttf, "TestFont-not-allQuadratic.ttx", tables=["glyf"])
+        expectTTX(ttf, "TestFont-not-allQuadratic.ttx", tables=["GLYF"])
 
-        assert ttf["head"].glyphDataFormat == 1
+        assert ttf["head"].glyphDataFormat == 0
 
     @staticmethod
     def drawCurvedContour(glyph, transform=None):
@@ -504,9 +504,9 @@ class IntegrationTest:
         self.drawCurvedContour(glyph)
 
         vf = compileVariableTTF(designspace, allQuadratic=False)
-        expectTTX(vf, "TestVariableFont-TTF-not-allQuadratic.ttx", tables=["glyf"])
+        expectTTX(vf, "TestVariableFont-TTF-not-allQuadratic.ttx", tables=["GLYF"])
 
-        assert vf["head"].glyphDataFormat == 1
+        assert vf["head"].glyphDataFormat == 0
 
     def test_compileTTF_overlap_simple_flag(self, testufo):
         """Test that the OVERLAP_{SIMPLE,COMPOUND} are set on glyphs that have it"""
