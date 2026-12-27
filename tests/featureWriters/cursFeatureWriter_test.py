@@ -54,6 +54,29 @@ class CursFeatureWriterTest(FeatureWriterTest):
             } curs;
             """)
 
+    @pytest.mark.parametrize("codepoints", [(0x0C95, 0x0C96), (0x0627, 0x0628)])
+    def test_curs_feature_single_direction_with_unmapped_glyph(
+        self, testufo, codepoints
+    ):
+        testufo["a"].unicode, testufo["b"].unicode = codepoints
+        # Glyph c has cursive anchors but no cmap entry or GSUB substitutions.
+        is_ltr = codepoints[0] == 0x0C95
+        lookup_name = "curs_ltr" if is_ltr else "curs"
+        flag = "IgnoreMarks" if is_ltr else "RightToLeft IgnoreMarks"
+        generated = self.writeFeatures(testufo)
+
+        assert str(generated) == dedent(f"""\
+            feature curs {{
+                lookup {lookup_name} {{
+                    lookupflag {flag};
+                    pos cursive a <anchor NULL> <anchor 100 200>;
+                    pos cursive b <anchor 0 200> <anchor 111 200>;
+                    pos cursive c <anchor 100 200> <anchor NULL>;
+                }} {lookup_name};
+
+            }} curs;
+            """)
+
     def test_curs_feature_mixed(self, testufo):
         testufo["a"].unicode = ord("a")
         testufo["b"].unicode = ord("b")

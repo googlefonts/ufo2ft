@@ -43,9 +43,9 @@ class CursFeatureWriter(BaseFeatureWriter):
             gsub = self.compileGSUB()
             extras = self.extraSubstitutions()
             dirGlyphs = classifyGlyphs(unicodeScriptDirection, cmap, gsub, extras)
-            shouldSplit = "LTR" in dirGlyphs
+            hasLTR = "LTR" in dirGlyphs
         else:
-            shouldSplit = False
+            hasLTR = False
 
         lookups = []
         orderedGlyphSet = self.getOrderedGlyphSet().items()
@@ -53,13 +53,16 @@ class CursFeatureWriter(BaseFeatureWriter):
         for entryName, exitName in cursiveAnchorsPairs:
             # If the anchors have an explicit direction suffix, don’t set
             # direction based on the script of the glyphs.
-            if not entryName.endswith((".LTR", ".RTL")) and shouldSplit:
+            if not entryName.endswith((".LTR", ".RTL")) and hasLTR:
+                # If only LTR scripts are present, assign unclassified glyphs
+                # to the same lookup instead of falling back to RTL.
+                hasRTL = "RTL" in dirGlyphs
                 # Make LTR lookup
                 LTRlookup = self._makeCursiveLookup(
                     (
                         glyph
                         for (glyphName, glyph) in orderedGlyphSet
-                        if glyphName in dirGlyphs["LTR"]
+                        if not hasRTL or glyphName in dirGlyphs["LTR"]
                     ),
                     entryName,
                     exitName,
@@ -67,6 +70,9 @@ class CursFeatureWriter(BaseFeatureWriter):
                 )
                 if LTRlookup:
                     lookups.append(LTRlookup)
+
+                if not hasRTL:
+                    continue
 
                 # Make RTL lookup with other glyphs
                 RTLlookup = self._makeCursiveLookup(
