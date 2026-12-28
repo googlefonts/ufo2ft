@@ -406,3 +406,54 @@ class CursFeatureWriterTest(FeatureWriterTest):
 
                 } curs;
                 """)
+
+    def test_curs_feature_LTR_with_unmapped_glyphs(self, testufo):
+        testufo["a"].unicode = ord("a")
+        testufo["b"].unicode = ord("b")
+        testufo["c"].unicode = ord("c")
+        sub = testufo.newGlyph("b.sub")
+        sub.appendAnchor({"name": "entry", "x": 10, "y": -20})
+        sub.appendAnchor({"name": "exit", "x": 90, "y": -20})
+        testufo.lib["public.glyphOrder"] = ["a", "b", "c", "b.sub"]
+
+        generated = self.writeFeatures(testufo)
+
+        assert str(generated) == dedent("""\
+            feature curs {
+                lookup curs_ltr {
+                    lookupflag IgnoreMarks;
+                    pos cursive a <anchor NULL> <anchor 100 200>;
+                    pos cursive b <anchor 0 200> <anchor 111 200>;
+                    pos cursive c <anchor 100 200> <anchor NULL>;
+                    pos cursive b.sub <anchor 10 -20> <anchor 90 -20>;
+                } curs_ltr;
+
+            } curs;
+            """)
+
+    def test_curs_feature_LTR_with_unmapped_forced_RTL(self, testufo):
+        testufo["a"].unicode = ord("a")
+        testufo["b"].unicode = ord("b")
+        testufo["c"].unicode = ord("c")
+        sub = testufo.newGlyph("b.sub")
+        sub.appendAnchor({"name": "entry.RTL", "x": 10, "y": -20})
+        sub.appendAnchor({"name": "exit.RTL", "x": 90, "y": -20})
+
+        generated = self.writeFeatures(testufo)
+
+        assert str(generated) == dedent("""\
+            feature curs {
+                lookup curs_ltr {
+                    lookupflag IgnoreMarks;
+                    pos cursive a <anchor NULL> <anchor 100 200>;
+                    pos cursive b <anchor 0 200> <anchor 111 200>;
+                    pos cursive c <anchor 100 200> <anchor NULL>;
+                } curs_ltr;
+
+                lookup curs_RTL {
+                    lookupflag RightToLeft IgnoreMarks;
+                    pos cursive b.sub <anchor 10 -20> <anchor 90 -20>;
+                } curs_RTL;
+
+            } curs;
+            """)

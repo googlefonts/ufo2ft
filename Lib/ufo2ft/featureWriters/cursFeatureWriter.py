@@ -39,13 +39,14 @@ class CursFeatureWriter(BaseFeatureWriter):
 
     def _makeCursiveFeature(self):
         cmap = self.makeUnicodeToGlyphNameMapping()
-        if any(unicodeScriptDirection(uv) == "LTR" for uv in cmap):
+        directions = {unicodeScriptDirection(uv) for uv in cmap} - {None}
+        shouldSplit = directions == {"LTR", "RTL"}
+        if shouldSplit:
             gsub = self.compileGSUB()
             extras = self.extraSubstitutions()
             dirGlyphs = classifyGlyphs(unicodeScriptDirection, cmap, gsub, extras)
-            shouldSplit = "LTR" in dirGlyphs
-        else:
-            shouldSplit = False
+            shouldSplit = "LTR" in dirGlyphs and "RTL" in dirGlyphs
+        defaultDirection = "LTR" if directions == {"LTR"} else None
 
         lookups = []
         orderedGlyphSet = self.getOrderedGlyphSet().items()
@@ -82,10 +83,14 @@ class CursFeatureWriter(BaseFeatureWriter):
                 if RTLlookup:
                     lookups.append(RTLlookup)
             else:
+                direction = (
+                    None if entryName.endswith((".LTR", ".RTL")) else defaultDirection
+                )
                 lookup = self._makeCursiveLookup(
                     (glyph for (glyphName, glyph) in orderedGlyphSet),
                     entryName,
                     exitName,
+                    direction=direction,
                 )
                 if lookup:
                     lookups.append(lookup)
