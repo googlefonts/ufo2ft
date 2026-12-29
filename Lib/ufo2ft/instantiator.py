@@ -52,6 +52,7 @@ from typing import (
 import fontMath
 import fontTools.misc.fixedTools
 from fontTools import designspaceLib, ufoLib, varLib
+from fontTools.misc.transform import DecomposedTransform
 from fontTools.ttLib.tables._n_a_m_e import NameRecord as ftNameRecord
 from fontTools.ttLib.tables._n_a_m_e import _makeWindowsName
 
@@ -1295,7 +1296,73 @@ class Variator:
         if normalized_location_key in self.location_to_master:
             return copy.deepcopy(self.location_to_master[normalized_location_key])
 
-        return self.model.interpolateFromMasters(normalized_location, self.masters)
+        result = self.model.interpolateFromMasters(normalized_location, self.masters)
+        if (
+            isinstance(result, fontMath.MathGlyph)
+            and result.components
+            and all(
+                isinstance(m, fontMath.MathGlyph)
+                and len(m.components) == len(result.components)
+                for m in self.masters
+            )
+        ):
+            self._interpolate_component_transforms(normalized_location, result)
+        return result
+
+    def _interpolate_component_transforms(
+        self, normalized_location: Location, glyph_instance: fontMath.MathGlyph
+    ) -> None:
+        default_idx = self.model.reverseMapping[0]
+        fields = (
+            "translateX",
+            "translateY",
+            "rotation",
+            "scaleX",
+            "scaleY",
+            "skewX",
+            "skewY",
+            "tCenterX",
+            "tCenterY",
+        )
+        for i, component in enumerate(glyph_instance.components):
+            transforms = [
+                master.components[i]["transformation"] for master in self.masters
+            ]
+            if len(set(transforms)) == 1:
+                component["transformation"] = transforms[0]
+                continue
+            if all(t[:4] == (1, 0, 0, 1) for t in transforms):
+                continue
+            decomposed = [DecomposedTransform.fromTransform(t) for t in transforms]
+            default_d = decomposed[default_idx]
+            default_rot = default_d.rotation
+            # fromTransform factors a leading negative sign into both scale axes,
+            # representing a 180-degree rotation as (-sx, -sy, 0 deg). Keep the
+            # scale sign aligned with the default master so 0 -> 180 interpolates
+            # by rotating rather than shrinking through zero.
+            if default_d.scaleX > 0 and default_d.scaleY > 0:
+                for d in decomposed:
+                    if d.scaleX < 0 and d.scaleY < 0:
+                        d.scaleX = -d.scaleX
+                        d.scaleY = -d.scaleY
+                        d.rotation += 180.0
+            for d in decomposed:
+                delta = d.rotation - default_rot
+                while delta > 180.0:
+                    d.rotation -= 360.0
+                    delta -= 360.0
+                while delta <= -180.0:
+                    d.rotation += 360.0
+                    delta += 360.0
+            interpolated = {
+                name: self.model.interpolateFromMasters(
+                    normalized_location, [getattr(d, name) for d in decomposed]
+                )
+                for name in fields
+            }
+            component["transformation"] = tuple(
+                DecomposedTransform(**interpolated).toTransform()
+            )
 
     def is_static_font(self):
         return len(self.masters) == 1
