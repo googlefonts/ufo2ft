@@ -1337,15 +1337,15 @@ class Variator:
             default_d = decomposed[default_idx]
             default_rot = default_d.rotation
             # fromTransform factors a leading negative sign into both scale axes,
-            # representing a 180-degree rotation as (-sx, -sy, 0 deg). Keep the
-            # scale sign aligned with the default master so 0 -> 180 interpolates
-            # by rotating rather than shrinking through zero.
-            if default_d.scaleX > 0 and default_d.scaleY > 0:
-                for d in decomposed:
-                    if d.scaleX < 0 and d.scaleY < 0:
-                        d.scaleX = -d.scaleX
-                        d.scaleY = -d.scaleY
-                        d.rotation += 180.0
+            # representing a 180-degree rotation as (-sx, -sy, 0 deg). Keep both
+            # scale signs aligned with the default master, whichever they are, so
+            # 0 -> 180 and 180 -> 0 interpolate by rotating rather than shrinking
+            # through zero.
+            for d in decomposed:
+                if d.scaleX * default_d.scaleX < 0 and d.scaleY * default_d.scaleY < 0:
+                    d.scaleX = -d.scaleX
+                    d.scaleY = -d.scaleY
+                    d.rotation += 180.0
             for d in decomposed:
                 delta = d.rotation - default_rot
                 while delta > 180.0:

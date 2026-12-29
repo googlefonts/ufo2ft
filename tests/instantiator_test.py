@@ -1703,17 +1703,23 @@ def test_explicit_empty_not_sparse_glyph(ufo_module, marked, empty):
         (0, 90, 45),
         (0, 180, 90),
         (170, -170, 180),
+        # the default master is the one with negative scales when decomposed
+        (100, 80, 90),
+        (180, 90, 135),
+        # both ways round are equally short
+        (180, 0, 270),
     ],
 )
+@pytest.mark.parametrize("scale", [(1, 1), (-1, 1), (1, -1)])
 def test_component_rotation_interpolation(
-    ufo_module, start_deg, end_deg, expected_mid_deg
+    ufo_module, start_deg, end_deg, expected_mid_deg, scale
 ):
     from fontTools.misc.transform import Transform
 
     d = designspaceLib.DesignSpaceDocument()
     d.addAxisDescriptor(name="Rotation", tag="ROTA", minimum=0, default=0, maximum=100)
-    t_start = tuple(Transform().rotate(math.radians(start_deg)))
-    t_end = tuple(Transform().rotate(math.radians(end_deg)))
+    t_start = tuple(Transform().rotate(math.radians(start_deg)).scale(*scale))
+    t_end = tuple(Transform().rotate(math.radians(end_deg)).scale(*scale))
     for value, t in ((0, t_start), (100, t_end)):
         font = ufo_module.Font()
         base = font.newGlyph("base")
@@ -1738,7 +1744,7 @@ def test_component_rotation_interpolation(
     assert start.transformation == pytest.approx(t_start, abs=1e-6)
     assert end.transformation == pytest.approx(t_end, abs=1e-6)
 
-    expected = tuple(Transform().rotate(math.radians(expected_mid_deg)))
+    expected = tuple(Transform().rotate(math.radians(expected_mid_deg)).scale(*scale))
     assert mid.transformation == pytest.approx(expected, abs=1e-6)
 
 
