@@ -1,4 +1,5 @@
 import logging
+import math
 
 import fontTools.designspaceLib as designspaceLib
 import pytest
@@ -1694,3 +1695,89 @@ def test_explicit_empty_not_sparse_glyph(ufo_module, marked, empty):
     else:
         assert len(glyph) == 1
         assert len(generator.generate_instance(d.instances[1])["a"]) == 1
+
+
+@pytest.mark.parametrize(
+    "start_deg,end_deg,expected_mid_deg",
+    [
+        (0, 90, 45),
+        (0, 180, 90),
+        (170, -170, 180),
+        # the default master is the one with negative scales when decomposed
+        (100, 80, 90),
+        (180, 90, 135),
+        # both ways round are equally short
+        (180, 0, 270),
+    ],
+)
+@pytest.mark.parametrize("scale", [(1, 1), (-1, 1), (1, -1)])
+def test_component_rotation_interpolation(
+    ufo_module, start_deg, end_deg, expected_mid_deg, scale
+):
+    from fontTools.misc.transform import Transform
+
+    d = designspaceLib.DesignSpaceDocument()
+    d.addAxisDescriptor(name="Rotation", tag="ROTA", minimum=0, default=0, maximum=100)
+    t_start = tuple(Transform().rotate(math.radians(start_deg)).scale(*scale))
+    t_end = tuple(Transform().rotate(math.radians(end_deg)).scale(*scale))
+    for value, t in ((0, t_start), (100, t_end)):
+        font = ufo_module.Font()
+        base = font.newGlyph("base")
+        pen = base.getPen()
+        pen.moveTo((0, 0))
+        pen.lineTo((100, 0))
+        pen.lineTo((100, 100))
+        pen.closePath()
+        comp_glyph = font.newGlyph("comp")
+        comp_glyph.getPen().addComponent("base", t)
+        d.addSourceDescriptor(location={"Rotation": value}, font=font)
+
+    d.addInstanceDescriptor(styleName="Start", location={"Rotation": 0})
+    d.addInstanceDescriptor(styleName="Mid", location={"Rotation": 50})
+    d.addInstanceDescriptor(styleName="End", location={"Rotation": 100})
+
+    generator = ufo2ft.instantiator.Instantiator.from_designspace(d)
+    start = generator.generate_instance(d.instances[0])["comp"].components[0]
+    mid = generator.generate_instance(d.instances[1])["comp"].components[0]
+    end = generator.generate_instance(d.instances[2])["comp"].components[0]
+
+    assert start.transformation == pytest.approx(t_start, abs=1e-6)
+    assert end.transformation == pytest.approx(t_end, abs=1e-6)
+
+    expected = tuple(Transform().rotate(math.radians(expected_mid_deg)).scale(*scale))
+    assert mid.transformation == pytest.approx(expected, abs=1e-6)
+
+
+def test_component_combined_transform_interpolation(ufo_module):
+    from fontTools.misc.transform import DecomposedTransform
+
+    d = designspaceLib.DesignSpaceDocument()
+    d.addAxisDescriptor(name="Weight", tag="wght", minimum=0, default=0, maximum=100)
+    d0 = DecomposedTransform(
+        translateX=10, translateY=20, rotation=0, scaleX=1, scaleY=1
+    )
+    d1 = DecomposedTransform(
+        translateX=30, translateY=60, rotation=90, scaleX=2, scaleY=1.5
+    )
+    for value, dec in ((0, d0), (100, d1)):
+        font = ufo_module.Font()
+        base = font.newGlyph("base")
+        pen = base.getPen()
+        pen.moveTo((0, 0))
+        pen.lineTo((100, 0))
+        pen.lineTo((100, 100))
+        pen.closePath()
+        comp_glyph = font.newGlyph("comp")
+        comp_glyph.getPen().addComponent("base", tuple(dec.toTransform()))
+        d.addSourceDescriptor(location={"Weight": value}, font=font)
+
+    d.addInstanceDescriptor(styleName="Mid", location={"Weight": 50})
+    generator = ufo2ft.instantiator.Instantiator.from_designspace(d)
+    mid = generator.generate_instance(d.instances[0])["comp"].components[0]
+
+    expected = tuple(
+        DecomposedTransform(
+            translateX=20, translateY=40, rotation=45, scaleX=1.5, scaleY=1.25
+        ).toTransform()
+    )
+    assert mid.transformation == pytest.approx(expected, abs=1e-6)
