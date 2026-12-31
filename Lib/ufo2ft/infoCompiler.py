@@ -27,7 +27,8 @@ class InfoCompiler(BaseOutlineCompiler):
 
     def __init__(self, otf, ufo, info):
         self.orig_otf = otf
-        tables = self.info_tables & set(otf.keys())
+        # hhea and vhea have uppercase tags in fonts with a GLYF table
+        tables = {t for t in self.info_tables if t in otf or t.upper() in otf}
 
         # Create a temporary UFO and sets its fontinfo to the union of the main
         # UFO's fontinfo and the DesignSpace variable-font’s info.
@@ -62,7 +63,7 @@ class InfoCompiler(BaseOutlineCompiler):
 
     def _set_attrs(self, tag, attrs):
         temp = self.otf[tag]
-        orig = self.orig_otf[tag]
+        orig = self.orig_otf[tag if tag in self.orig_otf else tag.upper()]
         for attr in attrs:
             if (value := getattr(temp, attr, None)) is not None:
                 setattr(orig, attr, value)

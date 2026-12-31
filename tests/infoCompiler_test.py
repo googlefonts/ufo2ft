@@ -1,5 +1,6 @@
 import pytest
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.beyond64k import upper_tables
 
 from ufo2ft.infoCompiler import InfoCompiler
 
@@ -42,6 +43,15 @@ class InfoCompilerTest:
         ttf = compiler.compile()
         assert ttf["vhea"].ascent == 100
         assert ttf["vhea"].descent == -200
+
+    def test_uppercase_tables(self, testttf, testufo):
+        # fonts compiled with allQuadratic=False have HHEA and VHEA
+        upper_tables(testttf)
+        info = {"openTypeHheaAscender": 100, "openTypeVheaVertTypoAscender": 200}
+        compiler = InfoCompiler(testttf, testufo, info)
+        ttf = compiler.compile()
+        assert ttf["HHEA"].ascent == 100
+        assert ttf["VHEA"].ascent == 200
 
     def test_name(self, testttf, testufo):
         info = {"postscriptFontName": "TestFontOverride-Italic"}
