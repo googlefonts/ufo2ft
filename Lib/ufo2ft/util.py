@@ -386,16 +386,16 @@ def unicodeInScripts(uv, scripts):
     """Check UnicodeData's ScriptExtension property for unicode codepoint
     'uv' and return True if it intersects with the set of 'scripts' provided,
     False if it does not intersect.
-    Return None for 'Common' script ('Zyyy').
+    Return None for 'Common' ('Zyyy') and 'Inherited' ('Zinh') scripts.
     """
     sx = unicodeScriptExtensions(uv)
-    if "Zyyy" in sx:
+    if sx & DFLT_SCRIPTS:
         return None
     return not sx.isdisjoint(scripts)
 
 
 # we consider the 'Common' and 'Inherited' scripts as neutral for
-# determining a script horizontal direction
+# determining script membership or horizontal direction
 DFLT_SCRIPTS = {"Zyyy", "Zinh"}
 
 
