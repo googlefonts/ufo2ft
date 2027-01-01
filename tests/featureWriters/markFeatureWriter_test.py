@@ -887,6 +887,51 @@ class MarkFeatureWriterTest(FeatureWriterTest):
 
         assert str(generated) == expected
 
+    def test_abvm_blwm_zwj_context(self, FontClass):
+        # https://github.com/googlefonts/ufo2ft/issues/901
+        ufo = FontClass()
+        ufo.info.unitsPerEm = 1000
+        ufo.newGlyph("ra-deva").unicode = 0x0930
+        ufo.newGlyph("halant-deva").unicode = 0x094D
+        ufo.newGlyph("uni200D").unicode = 0x200D
+        ufo.newGlyph("zero").unicode = 0x0030
+        ufo.newGlyph("zero-deva").unicode = 0x0966
+        ufo.newGlyph("anusvara-deva").unicode = 0x0902
+        ufo.newGlyph("uMatra-deva").unicode = 0x0941
+        ufo["anusvara-deva"].appendAnchor({"name": "_top", "x": 0, "y": 600})
+        ufo["uMatra-deva"].appendAnchor({"name": "_bottom", "x": 0, "y": 0})
+        ufo["zero-deva"].appendAnchor({"name": "top", "x": 200, "y": 600})
+        eyelash = ufo.newGlyph("eyelash-deva")
+        eyelash.appendAnchor({"name": "top", "x": 200, "y": 600})
+        eyelash.appendAnchor({"name": "bottom", "x": 200, "y": 0})
+        ufo.features.text = dedent("""\
+            languagesystem DFLT dflt;
+            languagesystem dev2 dflt;
+            languagesystem latn dflt;
+            feature akhn {
+                script dev2;
+                sub ra-deva' halant-deva' uni200D by eyelash-deva;
+            } akhn;
+            feature ccmp {
+                script latn;
+                sub zero by zero-deva;
+            } ccmp;
+            """)
+
+        generated = self.writeFeatures(ufo, groupMarkClasses=True)
+        features = {
+            s.name: s.asFea()
+            for s in generated.statements
+            if isinstance(s, ast.FeatureBlock)
+        }
+        # The ZWJ in the context should not prevent the Devanagari substitution.
+        assert "pos base eyelash-deva" in features["abvm"]
+        assert "pos base eyelash-deva" in features["blwm"]
+        assert "pos base eyelash-deva" not in features["mark"]
+        # The digit is also reachable through a Latin substitution.
+        assert "pos base zero-deva" in features["abvm"]
+        assert "pos base zero-deva" in features["mark"]
+
     def test_contextual_abvm_blwm_anchors(self, FontClass):
         ufo = FontClass()
         ufo.info.unitsPerEm = 1000

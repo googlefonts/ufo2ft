@@ -108,3 +108,11 @@ def test_zip_strict():
         ValueError, match=r"zip\(\) argument 3 is longer than arguments 1-2"
     ):
         list(zip_strict([0, 1], [2, 3], [1, 2, 3]))
+
+
+def test_unicodeInScripts():
+    assert util.unicodeInScripts(0x0930, {"Deva"}) is True  # Devanagari RA
+    assert util.unicodeInScripts(0x0061, {"Deva"}) is False  # Latin A
+    assert util.unicodeInScripts(0x0020, {"Deva"}) is None  # Space (Common)
+    assert util.unicodeInScripts(0x200C, {"Deva"}) is None  # ZWNJ (Inherited)
+    assert util.unicodeInScripts(0x200D, {"Deva"}) is None  # ZWJ (Inherited)
