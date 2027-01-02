@@ -7,6 +7,7 @@ from fontTools import varLib
 from fontTools.designspaceLib.split import splitInterpolable, splitVariableFonts
 from fontTools.misc.loggingTools import Timer
 from fontTools.otlLib.optimize.gpos import COMPRESSION_LEVEL as GPOS_COMPRESSION_LEVEL
+from fontTools.ttLib.beyond64k import upper_tables
 
 from ufo2ft.constants import MTI_FEATURES_PREFIX, OPENTYPE_CATEGORIES_KEY
 from ufo2ft.errors import InvalidDesignSpaceData
@@ -60,6 +61,10 @@ class BaseCompiler:
     preliminaryOpenTypeCategories: Optional[dict] = None
     ftConfig: dict = field(default_factory=dict)
 
+    # True while building the sources of a variable font, which are only merged
+    # and never saved as they are
+    compilingVFSources: bool = field(init=False, default=False)
+
     def __post_init__(self):
         self.logger = logging.getLogger("ufo2ft")
         self.timer = Timer(logging.getLogger("ufo2ft.timer"), level=logging.DEBUG)
@@ -107,6 +112,10 @@ class BaseCompiler:
         return outlineCompiler.compile()
 
     def postprocess(self, ttf, ufo, glyphSet, info=None):
+        if not getattr(self, "allQuadratic", True) and not self.compilingVFSources:
+            # cubic curves are only valid in GLYF; convert before the postprocessor,
+            # which may need to save and reload the font
+            upper_tables(ttf)
         if self.postProcessorClass is not None:
             postProcessor = self.postProcessorClass(
                 ttf, ufo, glyphSet=glyphSet, info=info
@@ -358,6 +367,7 @@ class BaseInterpolatableCompiler(BaseCompiler):
             self.skipFeatureCompilation,
             can_optimize_features,
         )
+        self.compilingVFSources = True
         try:
             # Compile all needed sources in each interpolable subspace to make sure
             # they're all compatible; that also ensures that sub-vfs within the same
@@ -387,6 +397,7 @@ class BaseInterpolatableCompiler(BaseCompiler):
                     originalGlyphsets[ttfSource.name] = glyphSet
         finally:
             # can restore self to its original state
+            self.compilingVFSources = False
             if gpos_compact_value is not None:
                 self.ftConfig[GPOS_COMPRESSION_LEVEL] = gpos_compact_value
             self.postProcessorClass = save_postprocessor

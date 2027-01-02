@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ttFont>
 
-  <glyf>
+  <GLYF>
 
     <!-- The xMin, yMin, xMax and yMax values
          will be recalculated by the compiler. -->
@@ -165,6 +165,6 @@
       <component glyphName="uni0061" x="100" y="0" flags="0x4"/>
     </TTGlyph>
 
-  </glyf>
+  </GLYF>
 
 </ttFont>
