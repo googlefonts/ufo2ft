@@ -12,6 +12,7 @@ from fontTools.designspaceLib import DesignSpaceDocument
 from fontTools.otlLib.optimize.gpos import COMPRESSION_LEVEL as GPOS_COMPRESSION_LEVEL
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.transformPen import TransformPen
+from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._g_l_y_f import (
     OVERLAP_COMPOUND,
     flagCubic,
@@ -486,6 +487,26 @@ class IntegrationTest:
         assert ttf["head"].glyphDataFormat == 0
 
     @staticmethod
+    def assertReloadsWithCubics(ttf, glyphName):
+        buf = io.BytesIO()
+        ttf.save(buf)
+        buf.seek(0)
+        reloaded = TTFont(buf)
+        assert "GLYF" in reloaded
+        assert "glyf" not in reloaded
+        assert any(f & flagCubic for f in reloaded["GLYF"][glyphName].flags)
+
+    def test_compileTTF_not_allQuadratic_no_postProcessor(self, testufo):
+        ttf = compileTTF(testufo, allQuadratic=False, postProcessorClass=None)
+        self.assertReloadsWithCubics(ttf, "c")
+
+    def test_compileInterpolatableTTFs_not_allQuadratic_no_postProcessor(self, testufo):
+        (ttf,) = compileInterpolatableTTFs(
+            [testufo], allQuadratic=False, postProcessorClass=None
+        )
+        self.assertReloadsWithCubics(ttf, "c")
+
+    @staticmethod
     def drawCurvedContour(glyph, transform=None):
         pen = glyph.getPen()
         if transform is not None:
@@ -507,6 +528,17 @@ class IntegrationTest:
         expectTTX(vf, "TestVariableFont-TTF-not-allQuadratic.ttx", tables=["GLYF"])
 
         assert vf["head"].glyphDataFormat == 0
+
+    def test_compileVariableTTF_not_allQuadratic_no_postProcessor(self, designspace):
+        glyph = designspace.findDefault().font.newGlyph("curved")
+        glyph.width = 1000
+        self.drawCurvedContour(glyph)
+
+        vf = compileVariableTTF(
+            designspace, allQuadratic=False, postProcessorClass=None
+        )
+        assert "GVAR" in vf
+        self.assertReloadsWithCubics(vf, "curved")
 
     def test_compileTTF_overlap_simple_flag(self, testufo):
         """Test that the OVERLAP_{SIMPLE,COMPOUND} are set on glyphs that have it"""
