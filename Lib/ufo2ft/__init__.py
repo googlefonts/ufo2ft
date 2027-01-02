@@ -50,7 +50,9 @@ def compileTTF(ufo, **kwargs):
 
     *allQuadratic* (bool) specifies whether to convert all curves to quadratic - True
     by default, builds traditional glyf v0 table. If False, quadratic curves or cubic
-    curves are generated depending on which has fewer points; a GLYF is generated.
+    curves are generated depending on which has fewer points, and the font is built
+    with the extended tables (GLYF, LOCA, MAXP, etc.) even if no cubic curves remain.
+    Software that does not support these tables cannot use such a font.
     """
     return TTFCompiler(**kwargs).compile(ufo)
 
@@ -159,7 +161,9 @@ def compileVariableTTFs(designSpaceDoc, **kwargs):
 
     *allQuadratic* (bool) specifies whether to convert all curves to quadratic - True
       by default, builds traditional glyf v0 table. If False, quadratic curves or cubic
-      curves are generated depending on which has fewer points; a GLYF is generated.
+      curves are generated depending on which has fewer points, and the font is built
+      with the extended tables (GLYF, LOCA, MAXP, etc.) even if no cubic curves remain.
+      Software that does not support these tables cannot use such a font.
 
     The rest of the arguments works the same as in the other compile functions.
 
@@ -282,7 +286,9 @@ def compileVariableCFF2s(designSpaceDoc, **kwargs):
 
     *allQuadratic* (bool) specifies whether to convert all curves to quadratic - True
       by default, builds traditional glyf v0 table. If False, quadratic curves or cubic
-      curves are generated depending on which has fewer points; a GLYF is generated.
+      curves are generated depending on which has fewer points, and the font is built
+      with the extended tables (GLYF, LOCA, MAXP, etc.) even if no cubic curves remain.
+      Software that does not support these tables cannot use such a font.
 
     The rest of the arguments works the same as in the other compile functions.
 
